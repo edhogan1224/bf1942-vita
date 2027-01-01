@@ -945,3 +945,11 @@ The owner: "Can you provide a sterilized verified.md?" (before the source goes a
   for examples. PC build exit 0, "engine tests ok". tools/public_notes.py check, now over every tracked file: clean.
   The Vita package was NOT rebuilt: its source changed in one comment only, so the program is the same.
 
+## 2027-01-01, 04:25 to 04:35: the source published
+The owner, asked "private for now, or public?": "Public".
+- https://github.com/edhogan1224/bf1942-vita, public, branch main. Before the push: tools/public_notes.py check
+  clean over every tracked file; no game data, key, token or address of the owner's in it (searched).
+- Added for it: README.md, LICENSE at the top (the engine's, AGPL 3.0), the address in SOURCE-OFFER.md, and
+  SOURCE-COMMIT.txt in the release folder (tools/make-release.sh).
+- The package in out/release-1.0 is the build of Jan 1 2027 02:46; the source has since changed in comments and
+  notes only. The package itself is NOT published anywhere.

@@ -21,4 +21,7 @@ cp "$P/SOURCE-OFFER.md" "$O/SOURCE-OFFER.md"
   for d in SceShaccCgExt vitaShaRK; do [ -d "$P/external/$d/.git" ] && echo "$d $(git -C "$P/external/$d" rev-parse HEAD)"; done
 } > "$O/THIRD-PARTY.txt"
 grep -q "FILL IN" "$O/SOURCE-OFFER.md" && echo "NOT READY TO GIVE OUT: SOURCE-OFFER.md has no address for the source yet"
+# The commit the source stood at; a release whose package was built from changed files says so.
+{ echo "source: https://github.com/edhogan1224/bf1942-vita"; echo "commit: $(git -C "$P" rev-parse HEAD)"
+  [ -z "$(git -C "$P" status --porcelain)" ] || echo "NOTE: files were changed after that commit when this folder was made"; } > "$O/SOURCE-COMMIT.txt"
 ( cd "$O" && sha256sum "Battlefield1942-Vita-$V.vpk" > SHA256.txt && ls -la | cut -c30- )

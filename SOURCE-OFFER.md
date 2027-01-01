@@ -1,7 +1,7 @@
 # Source code and license (must accompany any release)
 
 This port runs on **OpenBF1942-Plus**, licensed under the **GNU Affero General Public
-License, version 3.0 (AGPL-3.0)**. The full license text is in [`upstream/LICENSE`](upstream/LICENSE).
+License, version 3.0 (AGPL-3.0)**. The full license text is in [`LICENSE`](LICENSE).
 
 Because the port is a modified version of AGPL-licensed software, **whoever distributes
 the built app (the VPK), or runs it as a network service, must offer the complete
@@ -18,14 +18,16 @@ of the release (in the download, the release page, or an accompanying text file)
 > Affero General Public License v3.0. The complete corresponding source code for this exact
 > build is available at:
 >
-> **<FILL IN: public URL of the corresponding source for this build>**
+> **https://github.com/edhogan1224/bf1942-vita**
+>
+> The commit a release was built from is named in the file SOURCE-COMMIT.txt that comes with it.
 >
 > If that address is unavailable, the maintainer will provide the corresponding source on
 > request for a period of at least three years, at no more than the cost of distribution.
 
-> **Before distributing, replace the line above with the real URL of the source for the
-> exact build being shipped** (a tag or commit that matches the VPK). An offer with no
-> working source location does not satisfy the AGPL.
+> For every release, make sure that address holds the source of the exact build being shipped
+> (the commit in SOURCE-COMMIT.txt). An offer with no working source location does not satisfy
+> the AGPL.
 
 ---
 
