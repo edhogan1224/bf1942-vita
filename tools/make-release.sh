@@ -12,17 +12,7 @@ cp "$P/out/vita/bf_play.vpk" "$O/Battlefield1942-Vita-$V.vpk"
 cp "$P/release/README.txt" "$O/README.txt"
 cp "$P/upstream/LICENSE" "$O/LICENSE.txt"
 cp "$P/SOURCE-OFFER.md" "$O/SOURCE-OFFER.md"
-{
-  echo "Free software built into this program, with the commit of each that was used."
-  echo "Each is under its own licence, which is in its own repository."
-  echo
-  echo "OpenBF1942-Plus  (the engine; GNU AGPL 3.0; changed for this port: see SOURCE-OFFER.md)"
-  echo "vitaGL           (two files changed for this port: external/vitaGL-changes in the port's source)"
-  echo "vitaShaRK, SceShaccCgExt, math-neon, JoltPhysics"
-  echo
-  cat "$P/external/SOURCES.txt"
-  for d in SceShaccCgExt vitaShaRK; do [ -d "$P/external/$d/.git" ] && echo "$d $(git -C "$P/external/$d" rev-parse HEAD)"; done
-} > "$O/THIRD-PARTY.txt"
+rm -rf "$O/licenses"; rm -f "$O/THIRD-PARTY.txt"; cp -r "$P/release/licenses" "$O/licenses"
 grep -q "FILL IN" "$O/SOURCE-OFFER.md" && echo "NOT READY TO GIVE OUT: SOURCE-OFFER.md has no address for the source yet"
 # The commit the source stood at; a release whose package was built from changed files says so.
 { echo "source: https://github.com/edhogan1224/bf1942-vita"; echo "commit: $(git -C "$P" rev-parse HEAD)"

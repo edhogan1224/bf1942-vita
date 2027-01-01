@@ -277,7 +277,7 @@ MenuResult run_menu(const Vfs& vfs, const std::map<std::string, std::string>& wo
     big.page = [&](BigMenu&) { pages.build(quads); };
     if (!g_last_report.empty() && !tour) {  // said once, before anything else
         pages.notice = {"THE LAST SESSION ENDED WITH AN ERROR", "A report was kept on the memory card:", DATA_DIR "/" + g_last_report,
-                        std::string("Please send the reports folder to ") + (REPORT_TO[0] ? REPORT_TO : "the port's maintainer") + ".", "(README.txt in that folder says how.)"};
+                        "Please post it at " REPORT_TO, "(README.txt in the reports folder says how.)"};
         g_last_report.clear();
     }
     bool big_was = false;  // laid out the last frame: the pad and the finger are the larger page's

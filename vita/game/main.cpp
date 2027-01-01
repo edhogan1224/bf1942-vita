@@ -1591,7 +1591,7 @@ static std::string save_bug_report(const std::string& where) {
             std::fprintf(out, "build:  %s %s   version " PORT_VERSION "   title: BFVG00001\n", __DATE__, __TIME__);
             std::fprintf(out, "reason: the player asked for this report (pause menu); %s\n", where.c_str());
             std::fprintf(out, "picture: %s.jpg, the screen at that moment\n", name);
-            std::fprintf(out, "share:  send this file and the picture to %s, with a line on what went wrong\n", REPORT_TO[0] ? REPORT_TO : "the port's maintainer");
+            std::fprintf(out, "share:  post this file and the picture at " REPORT_TO " (a public page), with a line on what went wrong\n");
             kept = std::fclose(out) == 0;
         }
         std::fclose(in);
@@ -1630,13 +1630,15 @@ static std::string keep_last_report() {
             "A report can also be made by hand: pause the battle (Start) and choose\n"
             "\"Save a bug report\". That keeps the log so far and a picture of the screen\n"
             "(report_NN.log and report_NN.jpg).\n\n"
-            "To help get it fixed, copy this whole folder -- and, for a crash, the ux0:data\n"
-            "crash file (psp2core-*.psp2dmp) the report names -- and send it to\n"
-            "%s, with a line on what you were doing.\n\n"
+            "To help get it fixed, open an issue at\n"
+            "  " REPORT_TO "\n"
+            "with a line on what you were doing, and attach the report's .log and .jpg.\n"
+            "That page is public: anyone can read what you post there.\n\n"
+            "For a crash the report also names a file in ux0:data (psp2core-*.psp2dmp). Keep\n"
+            "it, but do not post it: it is a copy of the game's memory. Say that you have it.\n\n"
             "Nothing is sent by the game itself. These logs hold the engine's own diagnostic\n"
             "output: the maps played, frame times, memory, and for a network game the\n"
-            "server's address and the player name you chose. No CD key, no game files.\n",
-            REPORT_TO[0] ? REPORT_TO : "the port's maintainer");
+            "server's address and the player name you chose. No CD key, no game files.\n");
         std::fclose(f);
     }
     if (FILE* f = std::fopen(DATA "reports/seen.txt", "r")) {
@@ -1683,8 +1685,8 @@ static std::string keep_last_report() {
                 std::fprintf(f, "build:  %s %s   version " PORT_VERSION "   title: BFVG00001 (the build that kept this; the session's own is in its first line)\n", __DATE__, __TIME__);
                 if (crashed) std::fprintf(f, "reason: the app crashed; system dump timed to this session: ux0:data/%s\n", core.c_str());
                 else std::fprintf(f, "reason: the session logged the failure above (FAILED / ASSERT)\n");
-                std::fprintf(f, "share:  copy " DATA_DIR "/reports%s and send it to %s (see README.txt there)\n",
-                             crashed ? " and the ux0:data crash file named above" : "", REPORT_TO[0] ? REPORT_TO : "the port's maintainer");
+                std::fprintf(f, "share:  post this file at " REPORT_TO " (a public page; see README.txt here)%s\n",
+                             crashed ? "; keep the crash file named above, do not post it" : "");
                 std::fclose(f);
             }
         }

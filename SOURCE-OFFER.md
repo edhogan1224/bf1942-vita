@@ -44,4 +44,5 @@ of the release (in the download, the release page, or an accompanying text file)
 ## Third-party components
 
 The build also links the VitaSDK, vitaGL, vitashark, and Jolt Physics, each under its own
-license. Their notices must be preserved in the release as those licenses require.
+license. Their licenses and notices are in `release/licenses/` and travel with every release, in
+the folder beside the package and inside the package itself (`licenses/`).

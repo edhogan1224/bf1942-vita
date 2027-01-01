@@ -72,6 +72,13 @@ target_link_libraries(bf_play PRIVATE obf_render obf Jolt vitaGL vitashark SceSh
 vita_create_self(play.self bf_play UNSAFE)
 # The bubble's pictures are the game's own art, made from the owner's files by tools/bubble_art.py into out/bubble
 # (not in the repository). Without them the package is built with the SDK's plain bubble.
+# The licences travel inside the package: it may be passed on without the files beside it.
+set(LICENCES FILE ${CMAKE_SOURCE_DIR}/../LICENSE licenses/LICENSE.txt FILE ${CMAKE_SOURCE_DIR}/../SOURCE-OFFER.md licenses/SOURCE-OFFER.md)
+file(GLOB LICENCE_TEXTS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/../release/licenses/*.txt)
+foreach(T ${LICENCE_TEXTS})
+  get_filename_component(N ${T} NAME)
+  list(APPEND LICENCES FILE ${T} licenses/${N})
+endforeach()
 set(BUBBLE ${CMAKE_SOURCE_DIR}/../out/bubble)
 if(EXISTS ${BUBBLE}/icon0.png AND EXISTS ${BUBBLE}/bg0.png AND EXISTS ${BUBBLE}/startup.png AND EXISTS ${BUBBLE}/pic0.png)
   vita_create_vpk(bf_play.vpk BFVG00001 play.self VERSION 01.00 NAME "Battlefield 1942"
@@ -79,7 +86,8 @@ if(EXISTS ${BUBBLE}/icon0.png AND EXISTS ${BUBBLE}/bg0.png AND EXISTS ${BUBBLE}/
     FILE ${BUBBLE}/pic0.png sce_sys/pic0.png
     FILE ${BUBBLE}/bg0.png sce_sys/livearea/contents/bg0.png
     FILE ${BUBBLE}/startup.png sce_sys/livearea/contents/startup.png
-    FILE ${CMAKE_SOURCE_DIR}/game/livearea/template.xml sce_sys/livearea/contents/template.xml)
+    FILE ${CMAKE_SOURCE_DIR}/game/livearea/template.xml sce_sys/livearea/contents/template.xml
+    ${LICENCES})
 else()
-  vita_create_vpk(bf_play.vpk BFVG00001 play.self VERSION 01.00 NAME "Battlefield 1942")
+  vita_create_vpk(bf_play.vpk BFVG00001 play.self VERSION 01.00 NAME "Battlefield 1942" ${LICENCES})
 endif()

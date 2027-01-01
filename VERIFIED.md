@@ -991,3 +991,15 @@ The owner: "Yes" (to trying the install as a player would do it). Evidence: out/
 - **NOT tried:** files copied from a real PC installation (these were unpacked from the owner's disc images by this
   project's tools), a copy made by hand with VitaShell, Secret Weapons laid out this way, choosing the expansion
   in the menu on this folder, a console without DMR and CapUnlocker.
+
+## 2027-01-01, 14:05 to 14:30: the licence texts, and reports to the GitHub Issues page
+The owner: "Ignore the artwork for now. Add the license texts. Use the issues page."
+- release/licenses/: the licence or notice of every library in the program (THIRD-PARTY.txt is the list), copied into
+  the release folder and into the package (licenses/), which may be passed on by itself. Checked in the source for
+  what vitaGL brings with it: its 6x10 font (from the Linux kernel, GPL 2 only) is for a debug build and its data is
+  not in our program; its preprocessor is GPL 3, which the engine's AGPL 3 allows. Not a lawyer's opinion.
+- Reports: github.com/edhogan1224/bf1942-vita/issues in the menu's notice, the report files, the reports' README and
+  release/README.txt. They say the page is public, and that a crash's system file (a copy of the game's memory) is
+  to be kept and not posted.
+- Vita build exit 0; the package holds the nine texts and no test settings. NOT yet run on the Vita (in use by another
+  project): the notice's new lines have not been seen on the screen.

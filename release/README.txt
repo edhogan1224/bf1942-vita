@@ -56,8 +56,13 @@ Reporting a problem
   start.
 - You can make a report yourself: pause the battle (Start) and choose "Save a bug report". That keeps the
   game's log and a picture of the screen. The battle stops for a second or two while it is written.
-- Reports are in ux0:data/bf1942/reports (report_NN.log, report_NN.jpg, and README.txt). Copy that folder
-  off the Vita and send it to the port's maintainer, with a line on what you were doing.
+- Reports are in ux0:data/bf1942/reports (report_NN.log, report_NN.jpg, and README.txt). Copy them
+  off the Vita and open an issue at
+      https://github.com/edhogan1224/bf1942-vita/issues
+  with a line on what you were doing, and attach the .log and the .jpg. You need a free GitHub account.
+  That page is public: anyone can read what you post there.
+- For a crash the report also names a file in ux0:data (psp2core-...). Keep it, but do not post it: it is a
+  copy of the game's memory. Say that you have it.
 - Nothing is sent by the game itself. A report holds the maps played, frame times and memory figures.
   No CD key and no game files.
 
@@ -65,6 +70,7 @@ Licence and source
 ------------------
 The port's program is free software under the GNU Affero General Public License, version 3
 (LICENSE.txt). The written offer of its source is in SOURCE-OFFER.md; the other free software built
-into it is listed in THIRD-PARTY.txt.
+into it, with its licences, is in the folder licenses (start with THIRD-PARTY.txt). The package holds the
+same texts.
 
 Battlefield 1942 is the property of its owners. This port is not made, supported or approved by them.

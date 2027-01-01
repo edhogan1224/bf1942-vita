@@ -17,6 +17,7 @@ void save_frame(const std::string& name);
 
 // The release's number, as the reports carry it.
 #define PORT_VERSION "1.0"
-// Where reports are to be sent, as the pages and the reports' README say it. Empty: "the port's maintainer".
-#define REPORT_TO ""
+// Where players post reports (the owner, 2027-01-01: "Use the issues page"), as the pages and the reports' README
+// say it. The page is public, so they say that too.
+#define REPORT_TO "github.com/edhogan1224/bf1942-vita/issues"
 extern std::string g_last_report;  // the last session's report, if one was kept at this start: the menu says so once
