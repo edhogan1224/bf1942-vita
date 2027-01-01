@@ -1,0 +1,162 @@
+# OpenBF1942-Plus
+
+<p align="center"><img src="docs/banner.svg" alt="OpenBF1942-Plus" width="100%"></p>
+
+![Status: early prototype](https://img.shields.io/badge/status-early%20prototype-orange)
+![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)
+![Platform: Linux | Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)
+![C++17 | OpenGL 3.3](https://img.shields.io/badge/C%2B%2B17-OpenGL%203.3-lightgrey)
+![Battlefield 1942](https://img.shields.io/badge/Battlefield-1942-8a7a52)
+[![Docs](https://img.shields.io/badge/docs-online-f2b766)](https://opengameplus.github.io/OpenBF1942-Plus/)
+
+[Español](README.es.md) · [English](README.md) · [Português](README.pt.md) · **Français** · [Deutsch](README.de.md) · [Русский](README.ru.md)
+
+**Battlefield 1942 sur un nouveau moteur.** OpenBF1942-Plus est une réimplémentation indépendante de Refractor 1, le moteur de Battlefield 1942, écrite de zéro : elle lit les fichiers du jeu depuis votre installation et les exécute sur des systèmes modernes. L'objectif est de jouer avec et contre le jeu original : des clients originaux sur notre serveur, notre client sur des serveurs originaux.
+
+<table>
+  <tr>
+    <td><img src="docs/images/first_person.jpg" alt="El Alamein à la première personne, un coéquipier devant"></td>
+    <td><img src="docs/images/landing.jpg" alt="Une péniche de débarquement pleine de soldats près d'un destroyer à Omaha Beach"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/aircraft.jpg" alt="Un bot aux commandes d'un SBD au-dessus de Midway"></td>
+    <td><img src="docs/images/tanks.jpg" alt="Deux Panzer IV occupés par des bots à El Alamein"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/stalingrad.jpg" alt="Un soldat couché près des voies à Stalingrad"></td>
+    <td><img src="docs/images/guadalcanal.jpg" alt="Une péniche de débarquement japonaise au large de Guadalcanal"></td>
+  </tr>
+</table>
+<p align="center"><sub>El Alamein, Omaha Beach, Midway, Stalingrad et Guadalcanal, rendus par OpenBF1942-Plus à partir des fichiers du jeu commercial. Les véhicules et les coéquipiers sont menés par ses bots.</sub></p>
+
+## Ce qui fonctionne aujourd'hui
+
+- **Les 78 niveaux de Battlefield 1942, Road to Rome et Secret Weapons of WWII se chargent et s'affichent** : terrain, bâtiments, arbres, eau, ciel, brouillard et éclairage selon les réglages de chaque niveau.
+- **Cinq modes de jeu contre des bots** : conquête, capture du drapeau, match à mort par équipes, coopération et objectifs, chacun sur les niveaux qui le proposent, avec tickets, limite de temps, manches et rotation des cartes. Les équipes sont remplies à égalité jusqu'à 64 joueurs, et les morts reviennent par vagues.
+- **Infanterie** : les cinq kits avec chargeurs et rechargements, pistolets, grenades, mines, charges explosives et trousses de soin, dépôts de ravitaillement, accroupi et couché, échelles, nage et parachutes, à la première et à la troisième personne avec les animations du jeu.
+- **Véhicules** : voitures, chars, avions et bateaux à conduire, avec des places pour artilleurs et passagers, train d'atterrissage, armes à munitions limitées réapprovisionnées aux dépôts de véhicules, et épaves. Les véhicules détruits réapparaissent, et le joueur peut débarquer une péniche pleine de bots en abaissant la rampe.
+- **Des bots qui ont un plan** : chaque équipe choisit une stratégie dans les scripts d'IA du niveau et envoie ses bots attaquer ou défendre des zones, une version simplifiée de l'IA stratégique de l'original (conquête et coopération). Ils suivent les cartes de navigation de chaque niveau, équipent chars et péniches de débarquement, servent les canons des navires, volent et bombardent, lancent des grenades, posent des mines et se rabattent sur leur pistolet.
+- **Des règles lues dans le serveur original** : rythme de capture et des tickets, vagues de réapparition, tir allié, dispersion des armes à pied et sur les véhicules, délais de retour des véhicules et gravité ; ce qui n'a pas pu être lu est signalé comme supposition dans la documentation.
+- **Vos propres commandes** : touches, axes de la souris, sensibilité et inversion viennent de votre profil Battlefield 1942 ; la souris pilote les avions, comme dans l'original.
+- **Effets, son et HUD tirés des données du jeu** : flammes de bouche, explosions, impacts, fumée et feu sur les véhicules endommagés, épaves en flammes, poussière, échappement et sillages ; armes, moteurs, pas, voix, radio et ambiance sonore ; un HUD disposé comme l'original (santé et chargeur, tickets, mini-carte, messages de victimes, boutons radio, panneaux de véhicule).
+- **Comparé au client original** aux mêmes endroits de Berlin et d'El Alamein : bâtiments, brume, ciel, véhicules et sable à environ 15 % près ; le HUD mesuré sur des captures de l'original.
+- **Recherche réseau** : deux sessions entre un client et un serveur originaux enregistrées ; transport, requête serveur, serveur maître, 51 événements de jeu et 97 % des mises à jour d'objets décodés ([network.md](docs/formats/network.md)).
+
+> [!NOTE]
+> **Prototype précoce.** Seules des parties ont été essayées par une personne et beaucoup de valeurs restent des suppositions : le maniement des véhicules, surtout, n'est pas calibré sur l'original. Il n'y a encore ni menus, ni multijoueur, les bots se bloquent encore (certains véhicules tombent des ponts), et les rues de Berlin restent plus sombres que dans l'original.
+
+> [!IMPORTANT]
+> **Aucun contenu du jeu n'est inclus — apportez vos propres données.** Ce dépôt ne contient que du code source : pas d'exécutables, d'archives, de cartes, de modèles, de textures ni de sons. Le moteur les lit depuis une copie de Battlefield 1942 que **vous possédez légalement**, désignée ici par `<BF1942_DIR>`.
+
+## Comment jouer
+
+Il n'y a pas encore de builds prêts à l'emploi : compilez le moteur (voir [Compilation](#compilation)) et indiquez-lui votre dossier Battlefield 1942, celui qui contient `Mods/` :
+
+```sh
+build/obf_mapview "<BF1942_DIR>" bf1942 El_Alamein --play 2      # conquête dans l'équipe 2, kit d'assaut
+build/obf_mapview "<BF1942_DIR>" bf1942 Omaha_Beach --play 2 --mode coop   # coopération avec l'IA stratégique
+build/obf_mapview "<BF1942_DIR>" bf1942 Wake                     # caméra libre
+build/obf_mapview "<BF1942_DIR>" bf1942 El_Alamein --drive Willy  # un véhicule devant la caméra
+build/obf_sim "<BF1942_DIR>" bf1942 El_Alamein --play 2 --sim 600 # sans affichage : 10 minutes de conquête, imprimées
+```
+
+| Commandes | |
+|---|---|
+| Se déplacer, regarder | WASD, souris (capturée ; F10 la libère), shift pour marcher, espace pour sauter (en chute : ouvre le parachute) |
+| Armes | clic gauche pour tirer, R pour recharger, 1–9 armes du kit, G fait exploser les charges explosives ; en véhicule, le clic droit (ou le 0 du pavé numérique) largue les bombes ou tire avec la mitrailleuse coaxiale |
+| Posture, vue | ctrl gauche pour s'accroupir, Z pour se coucher, V première / troisième personne |
+| Véhicules | E pour monter / descendre, 1–8 changent de place, WASD pour conduire, la souris vise avec les tourelles |
+| Radio | F1–F7 ouvre un menu, puis F1–F7 envoie un message ; F8 affiche ou masque les boutons radio |
+| Avions | W / S gaz, souris ou flèches tangage et roulis, A / D gouvernail |
+| Péniches de débarquement | flèche haut abaisse la rampe (au rivage, les bots descendent), flèche bas la relève |
+| Caméra libre | clic droit pour regarder, WASD / QE pour se déplacer, shift rapide ; C affiche les maillages de collision ; Esc quitte |
+
+Ce sont les valeurs par défaut ; à pied, en véhicule et en avion, les touches de votre profil du jeu sont utilisées.
+
+## Feuille de route
+
+L'ordre, avec les raisons et les critères de sortie, se trouve dans [docs/roadmap/roadmap.md](docs/roadmap/roadmap.md) :
+
+1. **Consolider** (fait) : le jeu sous forme de bibliothèque, un moteur de rendu et des exécutables légers ; CI.
+2. **Recherche sur le protocole réseau** (deux sessions enregistrées, l'essentiel du trafic décodé) : en parallèle des étapes ci-dessous.
+3. **IA** (navigation et IA stratégique en place ; les bots se bloquent encore par endroits), **audio** (presque tous les sons), **HUD** (disposé comme l'original ; quelques éléments restent).
+4. **Soldats et armes complets** (en grande partie fait), **équipages de véhicules** (terre, mer et pilotes faits), **effets** (particules et épaves en flammes faites).
+5. **Fidélité** : mesurer l'original et calibrer.
+6. **Modes de jeu** (fait : les cinq modes, limite de temps, rotation), **menus**.
+7. **Réseau** : notre propre serveur et client, puis jouer ensemble avec l'original.
+8. **Rendu**, **distribution** (builds Windows et Linux, écran large, mods).
+
+## Pour les contributeurs
+
+Toute forme d'aide compte : l'essayer et signaler ce qui ne va pas, comparer avec le jeu original, ou du code. La documentation technique, en anglais, commence à [docs/README.md](docs/README.md) : formats de fichiers, décisions d'architecture et dette connue. [AGENTS.md](AGENTS.md) est le point d'entrée pour les agents de programmation IA.
+
+## Compilation
+
+C++17, CMake, SDL2, OpenGL 3.3 (libepoxy) et Jolt Physics, que CMake télécharge lors de la première configuration. Sur Debian ou Ubuntu :
+
+```sh
+sudo apt install cmake g++ git libsdl2-dev libepoxy-dev
+cmake -S . -B build && cmake --build build -j
+ctest --test-dir build
+# -> build/obf_mapview (fenêtre), build/obf_sim (sans affichage)
+```
+
+Sous Windows : MSVC (Visual Studio 2019 Build Tools ou plus récent) avec vcpkg ; les commandes exactes sont dans [SYSTEM_SUMMARY](docs/ai/SYSTEM_SUMMARY.md#commands).
+
+<details>
+<summary><b>Outils Python</b></summary>
+
+Lecteurs pour les formats du jeu, uniquement avec la bibliothèque standard de Python 3.
+
+```sh
+python3 tools/rfa.py list    "<BF1942_DIR>/Mods/bf1942/Archives/ai.rfa"
+python3 tools/rfa.py extract "<BF1942_DIR>/Mods/bf1942/Archives/ai.rfa" out/
+python3 tools/con.py "<BF1942_DIR>" bf1942 Wake    # charger un niveau, afficher un résumé
+python3 tools/sm.py "<BF1942_DIR>" bf1942 standardMesh/willy_hul_m1 out/jeep   # OBJ + textures
+python3 -m unittest discover tools     # tests
+python3 tools/check_docs.py            # vérifications de la documentation
+```
+
+</details>
+
+<details>
+<summary><b>Où se trouve quoi</b></summary>
+
+| Chemin | Contenu |
+|---|---|
+| `engine` | Le moteur C++ : archives, scripts, maillages, terrain, animation, physique, règles du jeu, IA, audio, HUD, moteur de rendu, et les exécutables |
+| `tools` | Lecteurs Python pour les formats, le vérificateur de documentation et leurs tests |
+| `docs/formats` | Les spécifications des formats de fichiers et de réseau |
+| `docs/architecture` | Couches, frontières et décisions d'architecture (ADR) |
+| `docs/roadmap` | La feuille de route et la dette connue |
+| `docs/ai` | La couche de mémoire pour les agents IA |
+
+</details>
+
+## Transparence
+
+- **Qui maintient ce projet :** OpenGamePlus. J'aime les vieux jeux, et je veux continuer à jouer à Battlefield 1942 avec des amis sur les systèmes actuels, avec un moteur ouvert que la communauté peut faire vivre.
+- **Comment le travail est fait :** je travaille avec [Claude Code](https://claude.com/claude-code), l'assistant de programmation d'Anthropic. Le code et la documentation, y compris ce README et ses traductions, sont écrits avec son aide. Les commits faits de cette façon portent une ligne `Co-Authored-By: Claude` dans leur message, ce qui permet de les identifier dans l'historique avec `git log`.
+- **Code original :** aucun code du moteur original n'est copié dans ce dépôt. Le moteur est écrit à partir des fichiers de données du jeu, de l'observation du jeu original en fonctionnement et de faits lus dans des recherches de tiers, dont les décompilations publiées du serveur dédié Linux et du client Mac, lues pour en tirer des faits et jamais copiées ([références](docs/references.md)).
+- **Ce que ce n'est pas :** ce n'est pas un projet officiel et il n'est pas affilié à Electronic Arts ni à DICE. Il ne contient aucun fichier du jeu.
+
+## Avis
+
+Ceci est une réimplémentation indépendante du moteur Refractor 1. Elle n'est pas affiliée à, autorisée par, sponsorisée par ni approuvée par Electronic Arts Inc., EA Digital Illusions CE (DICE) ou l'une de leurs sociétés affiliées.
+
+« Battlefield » et « Battlefield 1942 » sont des marques d'Electronic Arts Inc. Elles ne sont utilisées dans ce dépôt qu'à des fins d'identification et d'interopérabilité, pour décrire ce que le moteur exécute. Aucun droit n'est revendiqué sur ces marques.
+
+Ce projet ne fournit pas de données de jeu protégées par le droit d'auteur et n'aide pas à en obtenir. Pour l'utiliser avec du vrai contenu de jeu, vous devez fournir les fichiers de données d'une copie de Battlefield 1942 que vous possédez légalement.
+
+Si vous êtes titulaire de droits et pensez que quelque chose ici ne devrait pas être distribué, veuillez ouvrir une issue ou contacter le mainteneur, et le problème sera traité rapidement.
+
+Les captures d'écran montrent du contenu de Battlefield 1942, propriété d'Electronic Arts Inc., à des fins d'identification uniquement.
+
+## Licence
+
+[GNU Affero General Public License v3.0](LICENSE). Quiconque distribue le moteur, ou exécute une version modifiée comme serveur réseau pour d'autres, doit en proposer le code source sous la même licence. Les bibliothèques tierces conservent la leur : SDL2 (zlib), libepoxy (MIT) et Jolt Physics (MIT).
+
+## Crédits
+
+- [Jolt Physics](https://github.com/jrouwe/JoltPhysics), [SDL](https://www.libsdl.org/) et [libepoxy](https://github.com/anholt/libepoxy)
+- Electronic Arts / DICE, pour le jeu

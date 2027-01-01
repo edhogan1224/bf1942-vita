@@ -1,0 +1,420 @@
+// Map viewer and game window: arguments, window, input; the game is engine/game.*, drawing engine/render.*.
+// Usage in docs/ai/SYSTEM_SUMMARY.md.
+#define SDL_MAIN_HANDLED  // plain main() on Windows too; no SDL2main to link
+#include <SDL.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <mutex>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "con_script.h"
+#include "controls.h"
+#include "game.h"
+#include "mat.h"
+#include "render.h"
+#include "scene.h"
+#include "sound.h"
+#include "terrain.h"
+#include "vfs.h"
+
+using namespace obf;
+
+namespace {
+
+std::string text(const Vfs& vfs, const std::string& path) {
+    auto b = vfs.read(path);
+    return std::string(b.begin(), b.end());
+}
+
+// A ControlMap key name (DirectInput's, without IDKey_) as an SDL scancode; letters, digits, F keys and most others
+// share SDL's names.
+SDL_Scancode scancode(const std::string& name) {
+    static std::map<std::string, SDL_Scancode> cache;
+    if (auto it = cache.find(name); it != cache.end()) return it->second;
+    static const std::map<std::string, const char*> rename = {
+        {"enter", "Return"}, {"arrowup", "Up"}, {"arrowdown", "Down"}, {"arrowleft", "Left"}, {"arrowright", "Right"},
+        {"leftshift", "Left Shift"}, {"rightshift", "Right Shift"}, {"leftctrl", "Left Ctrl"}, {"rightctrl", "Right Ctrl"},
+        {"leftalt", "Left Alt"}, {"rightalt", "Right Alt"}, {"grave", "`"}, {"capital", "CapsLock"}, {"numpadenter", "Keypad Enter"}};
+    std::string sdl = name;
+    if (auto r = rename.find(name); r != rename.end()) sdl = r->second;
+    else if (name.rfind("numpad", 0) == 0) sdl = "Keypad " + name.substr(6);
+    return cache[name] = SDL_GetScancodeFromName(sdl.c_str());
+}
+
+int run(int argc, char** argv) {
+    if (argc < 4) {
+        std::fprintf(stderr,
+                     "usage: obf_mapview <BF1942_DIR> <mod> <level> [--shot out.ppm] [--cam x y z yaw pitch] [--mode conquest|ctf|tdm|coop|objectivemode] [--score-limit n] [--time-limit min] [--maplist file] [--rounds n] [--soldier <template>] [--drive <vehicle>] [--play <team 1|2 or soldier>] [--kit 0-4] [--sim s] [--fire-ahead] [--collision] [--no-objects]\n"
+                     "  right mouse: look, WASD/QE: move (or drive), shift: fast, C: collision meshes, esc: quit\n"
+                     "  aircraft: W/S throttle (held), arrows or the mouse pitch (up = nose down) and roll, A/D rudder; the mouse aims turrets (right button held; with --play always)\n"
+                     "  --shot with --drive: settles 2 s, drives 4 s (last 2 s steering right), prints the track;\n"
+                     "  aircraft: 20 s take-off run, pulling up from 12 s to 16 s; the vehicle fires from 2 s (--fire-ahead: gun\n"
+                     "  straight ahead, no steering)\n"
+                     "  --play: walk a soldier (keys from the profile's Settings/Controls.con, else these defaults: WASD, shift walks, space jumps, the mouse looks (F10 frees it), left mouse fires, R reloads, 1-9 weapons, G detonates explosive packs, left ctrl crouches, Z lies down, V first / third person), E gets into / out of the nearest vehicle, 1-8 change seat, F1-F7 radio menu then F1-F7 message\n"
+                     "  (parked vehicles are drivable with --play or --drive); with --shot: runs 2 s, gets into the nearest vehicle,\n"
+                     "  drives 2 s, gets out, then reports how far the parked vehicles moved while settling, then plays --sim seconds\n"
+                     "  (default 10) of conquest and prints flag changes and tickets\n"
+                     "  --maplist: game.addLevel <level> <GPM_CQ|GPM_CTF|GPM_TDM|GPM_COOP|GPM_OBJECTIVEMODE> <mod> lines (the original's maplist.con);\n"
+                     "  10 s after a round ends the next entry loads, from the one naming <level> (else the first), wrapping\n"
+                     "  --friendly-fire: percent of damage dealt to your own team (game.server*FriendlyFire*; default 100)\n"
+                     "  --max-players: players including you, the rest bots, both teams alike (game.serverMaxPlayers; 2-64, default 32)\n"
+                     "  --rounds: rounds on each level before the next (game.serverNumberOfRounds; default 1, -1 the same level forever)\n");
+        return 2;
+    }
+    std::string shot;
+    float cx = -1, cy = 0, cz = 0, yaw = 0.6f, pitch = -0.5f;
+    bool objects = true, show_collision = false;
+    std::string mode = "conquest", soldier, drive, play;
+    bool look_demo = false;  // --shot vehicle demo: keep the gun straight ahead (--fire-ahead)
+    int kit = 1;             // --kit: 0 scout, 1 assault, 2 anti-tank, 3 medic, 4 engineer
+    int score_limit = 0;
+    float time_limit = 0;  // --time-limit, minutes
+    int max_players = 32;     // --max-players
+    float friendly_fire = 1;  // --friendly-fire, percent / 100
+    bool rotate = false;   // --maplist / --rounds: return 3 once a round has ended, for main to load the next one
+    float sim_seconds = 10;  // --shot with --play: seconds of AI after the demo (--sim)
+    for (int i = 4; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "--shot") && i + 1 < argc) shot = argv[++i];
+        else if (!std::strcmp(argv[i], "--no-objects")) objects = false;
+        else if (!std::strcmp(argv[i], "--collision")) show_collision = true;
+        else if (!std::strcmp(argv[i], "--mode") && i + 1 < argc) mode = argv[++i];
+        else if (!std::strcmp(argv[i], "--soldier") && i + 1 < argc) soldier = argv[++i];
+        else if (!std::strcmp(argv[i], "--drive") && i + 1 < argc) drive = argv[++i];
+        else if (!std::strcmp(argv[i], "--play") && i + 1 < argc) play = argv[++i];
+        else if (!std::strcmp(argv[i], "--fire-ahead")) look_demo = true;
+        else if (!std::strcmp(argv[i], "--kit") && i + 1 < argc) kit = std::clamp(std::atoi(argv[++i]), 0, 4);
+        else if (!std::strcmp(argv[i], "--score-limit") && i + 1 < argc) score_limit = std::max(0, std::atoi(argv[++i]));
+        else if ((!std::strcmp(argv[i], "--maplist") || !std::strcmp(argv[i], "--rounds")) && i + 1 < argc) rotate = true, ++i;
+        else if (!std::strcmp(argv[i], "--time-limit") && i + 1 < argc) time_limit = std::clamp(static_cast<float>(std::atof(argv[++i])), 0.0f, 600.0f);
+        else if (!std::strcmp(argv[i], "--max-players") && i + 1 < argc) max_players = std::clamp(std::atoi(argv[++i]), 2, 64);
+        else if (!std::strcmp(argv[i], "--friendly-fire") && i + 1 < argc) friendly_fire = std::clamp(static_cast<float>(std::atof(argv[++i])), 0.0f, 200.0f) / 100;
+        else if (!std::strcmp(argv[i], "--sim") && i + 1 < argc) sim_seconds = std::clamp(static_cast<float>(std::atof(argv[++i])), 0.0f, 3600.0f);
+        else if (!std::strcmp(argv[i], "--cam") && i + 5 < argc) {
+            cx = std::stof(argv[i + 1]), cy = std::stof(argv[i + 2]), cz = std::stof(argv[i + 3]);
+            yaw = std::stof(argv[i + 4]), pitch = std::stof(argv[i + 5]);
+            i += 5;
+        }
+    }
+
+    Vfs vfs;
+    vfs.mount_mod(argv[1], argv[2]);
+    std::string lvl = "bf1942/levels/" + lower(argv[3]) + "/";
+    TerrainInfo info = parse_terrain_con(text(vfs, lvl + "init/terrain.con"));
+    Heightmap hm = load_heightmap(vfs.read(info.heightmap + ".raw"), info.y_scale);
+    std::printf("%s: %zu files, heightmap %dx%d, world %.0f m\n", argv[3], vfs.size(), hm.n, hm.n, info.world_size);
+
+    Con con(vfs);
+    std::vector<DrawItem> scene;
+    std::vector<SpawnPoint> spawns;
+    std::map<std::string, int> skipped;
+    if (objects) {
+        con.load_game();
+        con.run("bf1942/game/materialmanagersettings.con");  // shortcut: assumed engine-loaded; damage tables
+        // shortcut: assumed engine-loaded like objects/; defines AnimationStateMachine states.
+        con.run("animations/animationstates.con");
+        con.load_level(argv[3], mode);
+        if (!soldier.empty()) {  // demo: place one soldier 6 m in front of the start camera, on the ground
+            float sx = cx < 0 ? info.world_size * 0.15f : cx, sz = cx < 0 ? info.world_size * 0.15f : cz;
+            sx += std::sin(yaw) * 6, sz += std::cos(yaw) * 6;
+            float cell = info.world_size / static_cast<float>(hm.n);
+            int r = std::clamp(static_cast<int>(sz / cell), 0, hm.n - 1), c = std::clamp(static_cast<int>(sx / cell), 0, hm.n - 1);
+            char pos[96];
+            std::snprintf(pos, sizeof pos, "%g/%g/%g", sx, hm.height(r, c), sz);
+            con.instances.push_back({"", soldier, {{"absoluteposition", {pos}}, {"rotation", {std::to_string(yaw * 57.29578f + 180) + "/0/0"}}}, false, ""});
+        }
+        // Third-person view only: the engine swaps these parts by camera and state at runtime.
+        scene = build_scene(con, vfs, skipped, [](const std::string& t) {
+            return t == "parachute" || t.rfind("1p", 0) == 0 || t.find("1pbody") != std::string::npos;
+        }, &spawns);
+        std::printf("objects: %zu instances -> %zu meshes drawn; skipped:", con.instances.size(), scene.size());
+        for (auto& [why, n] : skipped) std::printf(" %s %d,", why.c_str(), n);
+        std::printf("\n");
+    }
+
+    GameOptions opt;
+    opt.drive = drive, opt.play = play, opt.kit = kit, opt.fire_ahead = look_demo, opt.shot = !shot.empty(), opt.score_limit = score_limit, opt.time_limit = time_limit, opt.friendly_fire = friendly_fire, opt.max_players = max_players;
+    Game game(vfs, con, hm, info, scene, spawns, opt, Camera{cx, cy, cz, yaw, pitch}, objects);
+    {  // the game's texts (radio menu and messages), a loose file of the mod folder; without it keys are shown
+        std::ifstream lex(std::filesystem::path(argv[1]) / "Mods" / argv[2] / "lexiconAll.dat", std::ios::binary);
+        game.words = lexicon_parse(std::vector<uint8_t>((std::istreambuf_iterator<char>(lex)), std::istreambuf_iterator<char>()));
+    }
+    for (auto& [why, n] : game.skipped) skipped[why] += n;
+
+    SDL_SetMainReady();
+    const bool wslg = std::getenv("WSL_DISTRO_NAME") != nullptr;  // running inside WSL, so input comes through WSLg
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) throw std::runtime_error(SDL_GetError());
+    // Sound: the game adds voices, SDL's audio thread mixes them; without a device the game runs silent.
+    Sounds sounds(vfs, con, 44100);  // the mixer locks its voice list itself; files load outside that lock
+    struct AudioCtx {
+        Sounds* s;
+        std::atomic<double> worst_ms{0}, worst_gap_ms{0};  // diagnostics: callback time, time between callbacks
+        Uint64 last = 0;
+    } actx{&sounds};
+    SDL_AudioSpec want{}, have{};
+    want.freq = 44100, want.format = AUDIO_F32SYS, want.channels = 2, want.samples = 1024, want.userdata = &actx;
+    want.callback = [](void* u, Uint8* buf, int len) {
+        auto* a = static_cast<AudioCtx*>(u);
+        auto* out = reinterpret_cast<float*>(buf);
+        int frames = len / static_cast<int>(2 * sizeof(float));
+        Uint64 t0 = SDL_GetPerformanceCounter();
+        double f = static_cast<double>(SDL_GetPerformanceFrequency()) / 1000;
+        if (a->last) a->worst_gap_ms = std::max(a->worst_gap_ms.load(), static_cast<double>(t0 - a->last) / f);
+        a->last = t0;
+        std::fill(out, out + 2 * frames, 0.0f);
+        a->s->mixer.mix(out, frames);
+        for (int i = 0; i < 2 * frames; ++i) out[i] = std::clamp(out[i] * 0.5f, -1.0f, 1.0f);  // headroom for many voices
+        a->worst_ms = std::max(a->worst_ms.load(), static_cast<double>(SDL_GetPerformanceCounter() - t0) / f);
+    };
+    SDL_AudioDeviceID audio = 0;
+    if (shot.empty() && SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) audio = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
+    struct CloseAudio {  // before `sounds` goes away, also when an exception leaves run()
+        SDL_AudioDeviceID id;
+        ~CloseAudio() {
+            if (id) SDL_CloseAudioDevice(id);
+        }
+    } close_audio{audio};
+    if (audio) SDL_PauseAudioDevice(audio, 0);
+    else if (shot.empty()) std::printf("no audio device (%s): silent\n", SDL_GetError());
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    int W = 1280, H = 720;
+    SDL_Window* win = SDL_CreateWindow("OpenBF1942-Plus", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H,
+                                       SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    if (!win) throw std::runtime_error(SDL_GetError());
+    SDL_GLContext ctx = SDL_GL_CreateContext(win);
+    if (!ctx) throw std::runtime_error(SDL_GetError());
+    SDL_GL_SetSwapInterval(1);
+    Renderer renderer(vfs, con, hm, info, scene, objects);
+    game.print_weapon();
+    Font font;
+    bool has_font = false;
+    try {
+        font = font_parse(text(vfs, "font/bf1942.font")), has_font = true;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "HUD font: %s (no HUD)\n", e.what());
+    }
+
+    // Playing: the mouse always turns the view (captured); F10 or leaving the window frees it, a click takes it back.
+    // Free camera: right mouse held looks, as before.
+    Controls controls;  // the profile's ControlMap scripts; the mod's own, else bf1942's, else the defaults
+    if (!controls.load(argv[1], argv[2]) && !controls.load(argv[1], "bf1942")) std::printf("controls: default keys\n");
+    std::map<std::string, bool> was_held;  // inputs that act once per press
+    bool running = true, look = false, grab = shot.empty() && !play.empty();
+    Uint64 last = SDL_GetPerformanceCounter();
+    float mouse_dt = 0, mouse_sum[2] = {}, mouse_rate[2] = {};
+    std::vector<float> projectiles;
+    Uint32 next_at = 0;  // --maplist: when the next level loads
+    bool next = false;
+    while (running) {
+        SDL_Event ev;
+        float mouse_x = 0, mouse_y = 0;  // this frame's look motion (turrets when driving)
+        bool toggle_view = false;        // V: first / third person
+        Camera& cam = game.cam;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT || (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE)) running = false;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_c) show_collision = !show_collision;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_v && !ev.key.repeat) toggle_view = true;
+            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_RIGHT) look = true;
+            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_RIGHT) look = false;
+            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_F10 && !ev.key.repeat && !play.empty()) grab = !grab;
+            if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) grab = false;
+            if (ev.type == SDL_MOUSEBUTTONDOWN && !play.empty() && shot.empty()) grab = true;
+            if (ev.type == SDL_MOUSEMOTION && (look || grab)) {
+                // By the view math, mouse right with xrel > 0 turns right, which is what the maintainer sees on
+                // native Windows; through WSLg both axes arrive flipped, so they are flipped back there only.
+                // Turrets follow the same axes.
+                float flip = wslg ? -1.0f : 1.0f;
+                float yrel = flip * static_cast<float>(ev.motion.yrel), xrel = flip * static_cast<float>(ev.motion.xrel);
+                mouse_x += xrel, mouse_y += yrel;
+                if (play.empty()) cam.yaw += xrel * 0.004f, cam.pitch = std::clamp(cam.pitch - yrel * 0.004f, -1.5f, 1.5f);
+            }
+        }
+        SDL_SetRelativeMouseMode(look || grab ? SDL_TRUE : SDL_FALSE);
+        Uint64 now = SDL_GetPerformanceCounter();
+        float dt = static_cast<float>(now - last) / static_cast<float>(SDL_GetPerformanceFrequency());
+        last = now;
+        const Uint8* k = SDL_GetKeyboardState(nullptr);
+        if (shot.empty()) {
+            Uint32 buttons = SDL_GetMouseState(nullptr, nullptr);
+            Controls::Down down = [&](const std::string& name) {
+                if (name.rfind("button_", 0) == 0) return (buttons & SDL_BUTTON(std::atoi(name.c_str() + 7) == 1 ? SDL_BUTTON_RIGHT : std::atoi(name.c_str() + 7) == 2 ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT)) != 0;
+                SDL_Scancode c = scancode(name);
+                return c != SDL_SCANCODE_UNKNOWN && k[c] != 0;
+            };
+            const std::string map = game.control_map();
+            // The mouse as the original's 30 Hz input reads it: counts x 0.001 x scale / seconds of the tick.
+            mouse_dt += dt, mouse_sum[0] += mouse_x, mouse_sum[1] += mouse_y;
+            if (mouse_dt >= 1.0f / 30) {
+                for (int i = 0; i < 2; ++i) mouse_rate[i] = mouse_sum[i] * 0.001f * controls.scale(map) / mouse_dt, mouse_sum[i] = 0;
+                mouse_dt = 0;
+            }
+            auto axis = [&](const char* input) { return std::clamp(controls.axis(map, input, down, mouse_rate), -1.0f, 1.0f); };
+            auto held = [&](const std::string& input) { return controls.held(map, input, down); };
+            auto pressed = [&](const std::string& input) {  // once per press (c_CMNonRepetive)
+                bool h = held(input), was = was_held[input];
+                return was_held[input] = h, h && !was;
+            };
+            GameInput in;
+            in.throttle = in.forward = axis("c_pithrottle");
+            in.yaw = in.right = axis("c_piyaw");
+            in.pitch = axis("c_pipitch"), in.roll = axis("c_piroll");
+            in.look_x = axis("c_pimouselookx"), in.look_y = axis("c_pimouselooky");  // mouse right / down = +
+            if (!play.empty()) {  // view on foot: 0.004 rad per count at the default sensitivity (shortcut: ours, the original's degrees per count unread)
+                const float turn = 0.004f / 1.35f * controls.scale(map), moved[2] = {mouse_x * turn, mouse_y * turn};
+                Controls::Down none = [](const std::string&) { return false; };
+                cam.yaw += controls.axis(map, "c_pimouselookx", none, moved);
+                cam.pitch = std::clamp(cam.pitch - controls.axis(map, "c_pimouselooky", none, moved), -1.5f, 1.5f);
+            }
+            in.jump = held("c_piaction"), in.slow = held("c_piwalk"), in.use = pressed("c_piuse"), in.reload = held("c_pireload");
+            in.pickup = pressed("c_pidrop");
+            in.detonate = held("c_pidrop"), in.crouch = held("c_picrouch"), in.prone = pressed("c_pilie"), in.view = toggle_view;
+            for (int n = 0; n < 9; ++n)  // on foot a kit weapon, in a vehicle a seat (as the original's c_PIMenuSelect)
+                if (held("c_pimenuselect" + std::to_string(n + 1))) in.select = in.seat = n;
+            for (int n = 0; n < 8; ++n)
+                if (pressed("c_piradio" + std::to_string(n + 1))) in.radio = n;
+            in.fire = held("c_pifire"), in.alt_fire = held("c_pialtfire");
+            game.step(static_cast<float>(SDL_GetTicks()) / 1000.0f, dt, in);
+        } else {
+            game.demo(sim_seconds);
+        }
+        game.pose();
+        if (rotate && shot.empty()) {  // shortcut: 10 s between rounds, the server's own delay is unread
+            if (!next_at && game.hud_info().winner) next_at = SDL_GetTicks() + 10000;
+            if (next_at && SDL_GetTicks() >= next_at) running = false, next = true;
+        }
+        {  // every 5 s: frame and audio timing, to tell a slow game loop from a starved audio device
+            static float span = 0, worst_frame = 0;
+            static int nframes = 0;
+            span += dt, worst_frame = std::max(worst_frame, dt), ++nframes;
+            if (span >= 5 && audio) {
+                std::printf("timing: frames %.1f ms avg, %.1f worst; audio voices %zu, callback %.2f ms worst, gap %.1f ms worst (block %.1f ms)\n",
+                            1000 * span / static_cast<float>(nframes), 1000 * worst_frame, sounds.mixer.voices(), actx.worst_ms.load(),
+                            actx.worst_gap_ms.load(), 1000.0 * have.samples / have.freq);
+                std::fflush(stdout);
+                span = worst_frame = 0, nframes = 0, actx.worst_ms = 0, actx.worst_gap_ms = 0;
+            }
+        }
+        if (audio) {
+            sounds.mixer.listen(Listener{{cam.x, cam.y, cam.z}, {std::cos(cam.yaw), 0, -std::sin(cam.yaw)}});
+            float now_s = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+            for (auto& e : game.sounds) {
+                if (!e.script.empty()) sounds.soldier(e.script, e.patch, e.pos, e.tmpl);
+                else if (e.effect) sounds.effect(e.tmpl, e.pos);
+                else if (e.reload) sounds.reload(e.tmpl, e.pos);
+                else sounds.shot(e.tmpl, e.pos, e.source, now_s);
+            }
+            sounds.tick(now_s);
+            std::vector<Sounds::Running> running;
+            for (const Game::LoopSound& e : game.loop_sounds(dt))
+                running.push_back({e.key, e.tmpl, {e.pos[0], e.pos[1], e.pos[2]}, e.control, e.speed, e.accel, e.patch, e.script});
+            sounds.loops(running);
+        }
+
+        float speed = (k[SDL_SCANCODE_LSHIFT] ? 400.f : 60.f) * dt * !game.controls_camera();  // free camera
+        float fx = std::sin(cam.yaw), fz = std::cos(cam.yaw);
+        if (k[SDL_SCANCODE_W]) cam.x += fx * speed, cam.z += fz * speed;
+        if (k[SDL_SCANCODE_S]) cam.x -= fx * speed, cam.z -= fz * speed;
+        if (k[SDL_SCANCODE_D]) cam.x += fz * speed, cam.z -= fx * speed;
+        if (k[SDL_SCANCODE_A]) cam.x -= fz * speed, cam.z += fx * speed;
+        if (k[SDL_SCANCODE_E]) cam.y += speed;
+        if (k[SDL_SCANCODE_Q]) cam.y -= speed;
+
+        SDL_GL_GetDrawableSize(win, &W, &H);
+        projectiles = game.tracers();
+        // shortcut: the .baf frame rate is a guess; --shot renders at t = 1 s so captures are repeatable.
+        float seconds = shot.empty() ? static_cast<float>(SDL_GetTicks()) / 1000.0f : 1.0f;
+        renderer.draw(scene, cam, W, H, seconds, show_collision, projectiles, game.soldiers, game.effect_sprites(), game.effect_meshes());
+        if (has_font) renderer.hud(hud_layout(font, game.hud_info(), W, H), W, H, font.texture);
+        if (!shot.empty()) {
+            renderer.save_ppm(shot, W, H);
+            running = false;
+        }
+        SDL_GL_SwapWindow(win);
+    }
+    SDL_GL_DeleteContext(ctx);
+    SDL_DestroyWindow(win);
+    SDL_Quit();
+    return next ? 3 : 0;
+}
+
+// A map list (--maplist): game.addLevel <level> <mode> <mod> lines as the original's Settings/maplist.con; mode
+// GPM_CQ / GPM_CTF / GPM_TDM / GPM_COOP / GPM_OBJECTIVEMODE (or the plain names). Each entry is {level, mode, mod}.
+std::vector<std::array<std::string, 3>> read_maplist(const char* path) {
+    std::vector<std::array<std::string, 3>> list;
+    std::ifstream in(path);
+    if (!in) throw std::runtime_error(std::string("cannot read map list ") + path);
+    std::string cmd, line;
+    while (std::getline(in, line)) {
+        std::istringstream ws(line);
+        std::array<std::string, 3> e;
+        if (!(ws >> cmd >> e[0] >> e[1]) || lower(cmd) != "game.addlevel") continue;
+        if (!(ws >> e[2])) e[2] = "bf1942";
+        std::string m = lower(e[1]);
+        if (m.rfind("gpm_", 0) == 0) m = m.substr(4);
+        e[1] = m == "cq" ? "conquest" : m;
+        list.push_back(e);
+    }
+    return list;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // unbuffered: a log file or pipe sees each message as it happens
+    try {
+        const char* maplist = nullptr;
+        int rounds = 1;  // dedicated server gameStatusEndGame: restarts the level while rounds are left, -1 for ever
+        for (int i = 4; i + 1 < argc; ++i)
+            if (!std::strcmp(argv[i], "--maplist")) maplist = argv[i + 1];
+            else if (!std::strcmp(argv[i], "--rounds")) rounds = std::max(-1, std::atoi(argv[i + 1])), rounds = rounds == 0 ? 1 : rounds;
+        if ((!maplist && rounds == 1) || argc < 4) return run(argc, argv);
+        // Without a map list the level given is the only entry (its --mode and mod as given).
+        auto list = maplist ? read_maplist(maplist) : std::vector<std::array<std::string, 3>>{{argv[3], "", argv[2]}};
+        if (list.empty()) throw std::runtime_error("map list has no level");
+        size_t at = 0;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (lower(list[i][0]) == lower(argv[3])) {
+                at = i;
+                break;
+            }
+        for (size_t failed = 0, left = static_cast<size_t>(std::max(rounds, 1));;) {
+            std::vector<std::string> args(argv, argv + argc);
+            args[2] = list[at][2], args[3] = list[at][0];
+            if (!list[at][1].empty()) args.insert(args.end(), {"--mode", list[at][1]});  // the last --mode wins
+            std::vector<char*> a;
+            for (std::string& s : args) a.push_back(s.data());
+            std::printf("map list: %s %s (%s)\n", list[at][0].c_str(), list[at][1].c_str(), list[at][2].c_str());
+            int r;
+            try {
+                r = run(static_cast<int>(a.size()), a.data());
+            } catch (const std::exception& e) {  // a level that does not load: on to the next, as long as one does
+                std::fprintf(stderr, "error: %s\n", e.what());
+                if (++failed >= list.size()) return 1;
+                at = (at + 1) % list.size(), left = static_cast<size_t>(std::max(rounds, 1));
+                continue;
+            }
+            if (r != 3) return r;
+            failed = 0;
+            if (rounds == -1 || --left >= 1) continue;  // another round on this level
+            at = (at + 1) % list.size(), left = static_cast<size_t>(std::max(rounds, 1));
+        }
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
+}

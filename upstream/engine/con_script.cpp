@@ -1,0 +1,256 @@
+#include "con_script.h"
+
+#include <cstdlib>
+
+#include <algorithm>
+#include <cctype>
+#include <set>
+#include <sstream>
+
+namespace obf {
+
+std::string lower(std::string s) {
+    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// posixpath.normpath on a relative, lower-case path: drops "." and resolves "..".
+static std::string normpath(const std::string& p) {
+    std::vector<std::string> parts;
+    std::istringstream in(p);
+    std::string s;
+    while (std::getline(in, s, '/')) {
+        if (s.empty() || s == ".") continue;
+        if (s == "..") {
+            if (!parts.empty()) parts.pop_back();
+        } else {
+            parts.push_back(s);
+        }
+    }
+    std::string out;
+    for (auto& x : parts) out += (out.empty() ? "" : "/") + x;
+    return out;
+}
+
+static std::string dirname(const std::string& p) {
+    auto i = p.rfind('/');
+    return i == std::string::npos ? "" : p.substr(0, i);
+}
+
+std::string Con::resolve(const std::string& target, const std::string& cur_dir) const {
+    // Verified on retail data: script folder, then level folder, then mod root.
+    std::string t = Vfs::key(target);
+    for (const std::string& base : {cur_dir, level_dir, std::string()}) {
+        std::string p = normpath(base.empty() ? t : base + "/" + t);
+        if (vfs_.has(p)) return p;
+        if (vfs_.has(p + ".con")) return p + ".con";
+    }
+    return "";
+}
+
+void Con::run(const std::string& target, const std::vector<std::string>& args, const std::string& cur_dir) {
+    std::string path = resolve(target, cur_dir);
+    if (path.empty()) {
+        ++missing[lower(target)];  // retail scripts reference optional/missing files
+        return;
+    }
+    if (depth_ >= 64) {
+        ++unknown["run nesting too deep: " + path];
+        return;
+    }
+    // A run without arguments keeps the caller's (unverified): Conquest/ControlPoints.con is run bare from the game
+    // mode script and checks "if v_arg1 == host" again; control points exist in the retail game.
+    std::vector<std::string> outer = args_, use = args.empty() ? args_ : args;
+    Scope scope;
+    for (size_t i = 0; i < use.size(); ++i) scope["v_arg" + std::to_string(i + 1)] = use[i];
+    auto bytes = vfs_.read(path);
+    ++depth_;
+    args_ = use;
+    try {
+        execute(std::string(bytes.begin(), bytes.end()), scope, dirname(path));
+    } catch (...) {
+        --depth_, args_ = outer;
+        throw;
+    }
+    --depth_, args_ = outer;
+}
+
+void Con::execute(const std::string& text, Scope& scope, const std::string& cur_dir) {
+    bool in_rem = false;
+    std::vector<int> conds;  // per open if: 1 taking, 0 skipping, -1 parent inactive
+    auto all_true = [&] { return std::all_of(conds.begin(), conds.end(), [](int c) { return c == 1; }); };
+    std::string norm = text;  // old-Mac "\r" endings count as line breaks, as in Python's splitlines()
+    for (auto& c : norm)
+        if (c == '\r') c = '\n';
+    std::istringstream lines(norm);
+    std::string raw;
+    while (std::getline(lines, raw)) {
+        std::istringstream ws(raw);
+        std::vector<std::string> tok;
+        for (std::string t; ws >> t;) tok.push_back(t);
+        if (tok.empty()) continue;
+        std::string kw = lower(tok[0]);
+        if (in_rem) {
+            in_rem = kw != "endrem";
+            continue;
+        }
+        if (kw == "beginrem") {
+            in_rem = true;
+            continue;
+        }
+        if (kw.rfind("rem", 0) == 0) continue;  // also "rem****" and commented-out "remObject.x"
+        if (kw == "if") {
+            conds.push_back(all_true() ? (test({tok.begin() + 1, tok.end()}, scope) ? 1 : 0) : -1);
+            continue;
+        }
+        if (kw == "else") {
+            if (!conds.empty() && conds.back() != -1) conds.back() = 1 - conds.back();
+            continue;
+        }
+        if (kw == "endif") {
+            if (!conds.empty()) conds.pop_back();
+            continue;
+        }
+        if (!all_true()) continue;
+        std::string dest;
+        auto arrow = std::find(tok.begin(), tok.end(), "->");
+        if (arrow != tok.end()) {  // split before substitution: the target is a name, not a value
+            if (arrow + 1 != tok.end()) dest = lower(*(arrow + 1));
+            tok.erase(arrow, tok.end());
+        }
+        for (auto& t : tok) {
+            auto it = scope.find(lower(t));
+            if (it != scope.end()) t = it->second;
+        }
+        std::string result;
+        if (kw == "var") {
+            for (size_t i = 1; i < tok.size(); ++i) scope.emplace(lower(tok[i]), "");
+        } else if (kw == "echo") {
+            for (size_t i = 1; i < tok.size(); ++i) result += (i > 1 ? " " : "") + tok[i];
+        } else if ((kw == "run" || kw == "include") && tok.size() > 1) {
+            run(tok[1], {tok.begin() + 2, tok.end()}, cur_dir);
+        } else if (kw.find('.') != std::string::npos) {
+            dir_ = cur_dir;
+            command(kw, {tok.begin() + 1, tok.end()});
+        } else {
+            ++unknown[kw];
+        }
+        if (!dest.empty()) scope[dest] = result;
+    }
+}
+
+bool Con::test(const std::vector<std::string>& tok, const Scope& scope) {
+    std::vector<std::string> t;
+    for (auto& s : tok) {
+        auto it = scope.find(lower(s));
+        t.push_back(lower(it != scope.end() ? it->second : s));
+        if (std::string& w = t.back(); w.size() >= 2 && w.front() == '"' && w.back() == '"') w = w.substr(1, w.size() - 2);  // Santo Croce: if v_arg1 == "host"
+    }
+    if (t.size() == 3 && (t[1] == "==" || t[1] == "!=")) return (t[0] == t[2]) == (t[1] == "==");
+    std::string joined = "if";
+    for (auto& s : t) joined += " " + s;
+    ++unknown[joined];
+    return false;
+}
+
+void Con::command(const std::string& name, const std::vector<std::string>& args) {
+    auto dot = name.find('.');
+    std::string sub = name.substr(0, dot), method = name.substr(dot + 1);
+    // The strategic AI's scripts name and select their own objects (aiStrategicArea.create <name> ..., setActive,
+    // aiStrategy.createStrategy ...): kept in order as settings for the SAI to read.
+    if (sub == "ai" || sub == "aistrategicarea" || sub == "aistrategy") return void(settings[sub].push_back({method, args}));
+    if (method == "create") {
+        ConObject* obj;
+        if (sub == "object") {
+            instances.push_back({"", args.empty() ? "" : args[0], {}, false, ""});
+            obj = &instances.back();
+        } else {
+            std::string type = args.size() >= 2 ? args[0] : "", nm = args.size() >= 2 ? args[1] : args.empty() ? "" : args[0];
+            if (sub == "objecttemplate") {
+                const std::string key = lower(nm);
+                if (auto was = templates[sub].find(key); was != templates[sub].end()) {
+                    recreated.push_back(key + " " + was->second.type + ": " + was->second.dir + " -> " + type + " " + dir_);
+                    // The original refuses a second template of a name. Its level Init.con runs before objects/,
+                    // ours after: there the level's is the first, so it takes the other's place.
+                    if (!in_init_) return void(active_[sub] = nullptr);
+                    numbered.erase(std::find(numbered.begin(), numbered.end(), key));
+                    if (init_from_ > 0) --init_from_;
+                }
+                numbered.push_back(key), server_of_ = static_cast<size_t>(-1);
+            }
+            obj = &(templates[sub][lower(nm)] = ConObject{type, nm, {}, false, dir_});
+        }
+        active_[sub] = obj;
+    } else if (method == "active") {
+        auto& m = templates[sub];
+        auto it = args.empty() ? m.end() : m.find(lower(args[0]));
+        active_[sub] = it == m.end() ? nullptr : &it->second;
+    } else if (sub == "object" && method == "delete" && active_[sub]) {
+        active_[sub]->deleted = true;
+        active_[sub] = nullptr;
+    } else if (active_[sub]) {
+        active_[sub]->props.push_back({method, args});
+    } else {
+        settings[sub].push_back({method, args});
+        // The view distance also sets the fog, so what counts is the order of the two objects' commands (fog.h).
+        if ((sub == "renderer" && method.find("fog") != std::string::npos) || (sub == "game" && method == "setviewdistance"))
+            settings["fog"].push_back({method, args});
+    }
+}
+
+const std::vector<std::string>& Con::server_templates() const {
+    if (server_of_ != numbered.size()) {
+        const auto b = numbered.begin();
+        const size_t from = std::min(init_from_, numbered.size()), to = std::clamp(init_to_, from, numbered.size());
+        server_.assign(1, std::string());
+        server_.insert(server_.end(), b + static_cast<long>(from), b + static_cast<long>(to));
+        server_.insert(server_.end(), b, b + static_cast<long>(from));
+        server_.insert(server_.end(), b + static_cast<long>(to), numbered.end());
+        numbers_.clear();
+        for (size_t i = 1; i < server_.size(); ++i) numbers_.emplace(server_[i], static_cast<int>(i));
+        server_of_ = numbered.size();
+    }
+    return server_;
+}
+
+int Con::number_of(const std::string& name) const {
+    server_templates();
+    auto it = numbers_.find(lower(name));
+    return it == numbers_.end() ? -1 : it->second;
+}
+
+// As the original's Game::loadAllConFiles("objects/"): every file under objects/ with ".con" in its name, run in
+// the order of the whole paths compared without regard to case (the Vfs's names are lower case already). The
+// order numbers the templates (see `numbered`). A script another has run already creates nothing new.
+// shortcut: the original leaves out the files in /ai/ folders unless the game says it wants them (which game does
+// is unread); they make no object templates in the retail files, so the numbers do not depend on it.
+void Con::load_game() {
+    run("bf1942/game/init.con");
+    std::vector<std::string> files;
+    for (auto& p : vfs_.paths("objects/"))
+        if (p.find(".con") != std::string::npos) files.push_back(p);
+    std::sort(files.begin(), files.end());
+    for (auto& f : files) run(f);
+}
+
+void Con::load_level(const std::string& level, const std::string& mode) {
+    // Order as the dedicated server's Game::load: Init, the game mode (as host), then StaticObjects. shortcut: the
+    // animation states and objects/ that Game::load runs between Init and the mode are loaded before (load_game).
+    level_dir = "bf1942/levels/" + lower(level), this->mode = lower(mode);
+    init_from_ = numbered.size(), in_init_ = true;
+    try {
+        run(level_dir + "/init.con");
+    } catch (...) {
+        in_init_ = false;
+        throw;
+    }
+    in_init_ = false, init_to_ = numbered.size(), server_of_ = static_cast<size_t>(-1);
+    std::string gm = level_dir + "/gametypes/" + lower(mode);
+    std::string file = resolve(gm, "").empty() ? level_dir + "/" + lower(mode) + ".con" : gm + ".con";
+    // As the server's setNextLevel, which refuses a level without the mode's game type file.
+    if (resolve(file, "").empty()) throw std::runtime_error(level + " has no " + lower(mode) + " game type");
+    run(file, {"host"});
+    run(level_dir + "/staticobjects.con");
+}
+
+}  // namespace obf

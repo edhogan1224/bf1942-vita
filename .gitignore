@@ -1,0 +1,33 @@
+# The port's source is tracked; the owner's game files, everything built, and other people's programs are not.
+
+# the owner's own game files and disc images (never in the repository)
+/user-inputs/
+/Images of the discs I personally own/
+/data.bin
+/wwiireality_r2.zip
+
+# servers and test environments used for checks (other people's programs)
+/bf1942-server/
+/bf1942-linux/
+/wsl/
+
+# built files, logs, captures, scratch, the bubble's pictures (made from the game's art)
+/out/
+__pycache__/
+*.pyc
+
+# libraries built into sdk-overlay by tools/build-deps.sh, and tools fetched there
+/sdk-overlay/
+
+# third-party sources: fetched at the commits in external/SOURCES.txt; only that list and our changes are kept
+/external/*
+!/external/SOURCES.txt
+!/external/vitaGL-changes/
+
+# not part of this project
+/inspection/
+/fc1-vita/
+/.claude/
+
+# the owner's full test notes (servers' names and addresses); VERIFIED.md is the public copy
+/private/

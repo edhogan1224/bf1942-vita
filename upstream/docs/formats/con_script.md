@@ -1,0 +1,111 @@
+# CON script language
+
+Status: **interpreter working** — `tools/con.py` loads all 78 levels of bf1942, XPack1 and XPack2; every placed object resolves to a defined template.
+
+`.con` scripts drive the engine: object templates, map object placement, game rules, renderer settings. One command per line.
+
+## Command form
+
+```
+<Subsystem>.<method>[.<sub>] arg1 arg2 ...
+ObjectTemplate.create Flag BlueFlag      # creates and selects the "active" template
+ObjectTemplate.team 1                    # applies to the active template
+Object.absolutePosition 770.44/95/971.44 # vectors: x/y/z
+```
+
+- Subsystem names are case-insensitive (`game.setKit` and `Game.setViewDistance` both appear). Methods: assumed case-insensitive, unverified.
+- `create`/`active` select the current object of a subsystem; later lines modify it.
+
+Most used subsystems (line counts): `Object` 152k, `ObjectTemplate` 144k, `MaterialManager` 61k, `GeometryTemplate` 20k, `AITemplatePlugin` 7.6k, `AIStrategicArea` 6.7k, `AnimationStateMachine` 6.2k, `Game` 4.9k.
+
+## Keywords
+
+| Keyword | Use |
+|---|---|
+| `rem` | line comment; also glued forms like `rem*****` |
+| `beginrem` / `endrem` | block comment |
+| `run <script> [args]` | run another script; `.con` extension optional |
+| `include <file> [args]` | same with explicit extension (`.inc`) |
+| `var v_x` | declare variable |
+| `v_arg1..N` | arguments of the current `run`/`include`; a `run` without arguments keeps the caller's (unverified: `Conquest/ControlPoints.con` is run bare and checks `if v_arg1 == host` again, and control points exist in the retail game) |
+| `if v == X` / `else` / `endIf` | conditional; quotes around a word do not count (Santo Croce, Bocage and Battle of the Bulge write `"host"`, and their control points exist in the retail game) |
+| `echo` | prints; used as `echo v_arg1 -> v_name` |
+| `cmd ... -> v_x` | stores the command result in `v_x`; the target is a name, never substituted |
+
+## Tolerance
+
+Retail data contains junk lines (`***`, `-`, typos like `wrem`, `srem`, a UTF-16 BOM). The interpreter must ignore unknown lines without aborting.
+
+## Path resolution (verified)
+
+`run`/`include` targets are case-insensitive, `\` or `/`, `..` allowed. Tried in order, first hit wins:
+
+1. folder of the running script
+2. folder of the current level (`bf1942/levels/<Map>/`), used by `GameTypes/*.con`
+3. mod root
+
+Checked on every `run`/`include` in the three mods; the remaining misses are files absent from retail data (optional `*Mod.inc` hooks, typos, Coral Sea control points).
+
+## Texts and levels of a mod stack
+
+- `lexiconAll.dat` of an expansion holds its own texts only; the base game's apply below it. Records with an empty text are headings.
+- Read from the Mac client: Instant Battle lists every level of the stack, the base game's included, that has a `SinglePlayerAxis` or `SinglePlayerAllied` script (two flags set from two file checks; which files is inferred). Its name is the file's with spaces, looked up in the lexicon whatever its case. Raid on Agheila (XPack2) and the base game's maps without such scripts are for several players.
+- Not done: the picture before an expansion's level in the list (`game.setServerInfoIcon`).
+
+## Object placement
+
+How `Object.create` instances become meshes (`engine/scene.cpp`):
+
+| Step | Rule | Verified |
+|---|---|---|
+| Instance transform | `T(absolutePosition) · R(rotation) · S(geometry.scale)` | visually (Berlin, Wake) |
+| Rotation | `yaw/pitch/roll` in degrees, Direct3D left-handed order: roll (z), pitch (x), yaw (y) | visually: L-shaped corner buildings match baked shadows |
+| Geometry | `ObjectTemplate.geometry` → `GeometryTemplate` (`StandardMesh` → `standardMesh/<file>.sm`, `TreeMesh` → `treeMesh/<file>.tm`); level folder first | yes, 0 errors on all levels |
+| Children | `addTemplate X`; the following `setPosition`/`setRotation` place that child relative to the parent | visually: tanks and the B-17 assemble correctly |
+| LOD | `LodObject` children are detail levels (complex, simple, wreck) | with a `DistanceSelector` (`addLodDistance`; buildings: inside and outside) each child is shown at its distances from the object; other selectors: the first child only. `GeometryTemplate.setLodDistance <level> <metres>`: that level of the `.sm` from there on; an empty last level is not drawn (202 small parts, mostly from 100 m) The original measures √(d² − r²), r the mesh's radius. The Vita renderer dissolves each change within 0.4 s (the original switches at once) |
+| Spawners | `ObjectSpawner` template: `setObjectTemplate <team> <template>`; the instance's `setTeam` picks one | the viewer shows the instance's team, else the first listed; in game the control point owner decides |
+
+| Animated meshes | `AnimatedMesh` geometry = `standardMesh/<file>.sm` + `setSkin`; skeleton (`createSkeleton`) and states (`setAnimationState`) come from the owning template or a parent | flags wave on control points; soldiers via `--soldier` |
+
+| Skeleton parts | `useSkeletonPartAsMain <bone>` on a template, `bindToSkeletonPart <bone>` after an `addTemplate`: the part follows that bone (hand weapons) | visually, see [anim.md](anim.md#held-weapons-unverified) |
+
+Not drawn yet: effects.
+
+Parity: `engine/con.cpp` and `tools/con.py` produce the same instance count on all 78 levels.
+
+## Mods
+
+`Mods/<mod>/init.con` (loose file) lists `game.addModPath` entries; the first has the highest priority (XPack1: `Mods/XPack1/`, then `Mods/BF1942/`).
+
+## What the engine loads by itself
+
+No script runs these; `tools/con.py` reproduces them:
+
+| Step | Scripts | Verified |
+|---|---|---|
+| Game | `bf1942/game/Init.con` | yes |
+| Object templates | every `objects/**/` folder: `Geometries.con`, `Network.con`, `Physics.con`, `Weapons.con`, `Effects.con`, `Objects.con` | folders yes, order assumed |
+| Level | `<Map>/Init.con`, game mode (`GameTypes/<mode>.con`, else `<mode>.con`) with arg `host`, `<Map>/StaticObjects.con` | yes (the dedicated server's `Game::load`: `Init.con`, `Animations/AnimationStates.con`, every `.con` under `objects/`, the mode, `StaticObjects.con`; we load the animation states and objects before the level's `Init.con`) |
+
+## Strategic AI commands
+
+`aiStrategicArea.*`, `aiStrategy.*` and `ai.*` name and select their own objects (`aiStrategicArea.create <name> ...`, `setActive <name>`), so the interpreters keep them in order as settings instead of templates; [ai.md](ai.md) reads them.
+
+## Controls (implemented in the game window)
+
+`Mods/<mod>/Settings/Controls.con` (loose) runs the active profile's `Profiles/<profile>/Controls/Common.con`, `Infantry.con`, `Land.con` and `Air.con`; each script fills named control maps:
+
+| Command | Arguments |
+|---|---|
+| `ControlMap.create <map>` | selects the map the following lines fill: `defaultGameControlMap` (menus, console), `defaultPlayerInputControlMap` (on foot), `LandSeaPlayerInputControlMap`, `AirPlayerInputControlMap` |
+| `ControlMap.addKeysToAxisMapping <c_PI input> IDFKeyboard <key +1> <key −1> [slot]` | two keys as an axis |
+| `ControlMap.addKeyToTriggerMapping <input> IDFKeyboard <key> <mode> [slot]` | a key as a trigger; mode `c_CMPushAndHold` (held) or `c_CMNonRepetive` (once per press) |
+| `ControlMap.addButtonToTriggerMapping <input> IDFMouse IDButton_<n> <mode> [slot]` | a mouse button (0 left, 1 right) |
+| `ControlMap.addAxisToAxisMapping <input> <device> IDAxis_<n> <invert>`, `addAxisToTriggerMapping <input> <input> <device> <axis>` | mouse axes and the wheel |
+
+Keys are DirectInput names (`IDKey_W`, `IDKey_LeftCtrl`, `IDKey_ArrowUp`, `IDKey_Numpad0`, `IDKey_Grave`, `IDKey_Capital`); the trailing slot number fills the second binding of an input (both act). `game.setInfMouseSensitivity` / `setInfMouseInvert` and their `LandSea` and `Air` siblings sit in the same files. A profile that lacks a file falls back here to `Profiles/Default`; XPack1 and XPack2 have no `Controls.con` and use bf1942's. Unverified: whether `ControlMap.create` of an existing map clears it (Common.con and Infantry.con both create `defaultPlayerInputControlMap`; here the second adds to the first).
+
+The game window (`engine/controls.*`) reads the key axes and triggers of the three player maps, picked by where the player is, for movement, fire, alternate fire, use, reload, crouch, lie, drop (explosive packs), walk, jump (`c_PIAction`), menu select 1–9 and radio 1–8. Without the files the retail defaults apply. Not read: the trigger mode (use, lie and radio act once per press, the rest while held), `set...KeyboardSensitivity`, the wheel, `c_PIMouseLook` (free look in aircraft), camera and chat inputs, and joysticks.
+
+Mouse (Mac client): `Controls::setMouse` scales both axes by 5 × sensitivity + 0.1 and inverts y only, per map (on foot, land / sea by the seat's `setVehicleCategory`, air; aircraft gunners' seats are VCLand); `MouseDevice::update` makes an axis counts × 0.001 × scale / seconds of the input tick; `axisToAxis` mappings have their own invert flag, and of an input's two bindings the larger magnitude wins (`ControlMap::update`). So the retail air map pitches and rolls by mouse (sensitivity 0.75, inverted: forward is nose down). The engine samples vehicle inputs at 30 Hz so and limits them to ±1 (the limit and the tick length are assumptions). On foot the view turns 0.004 rad per count at the default sensitivity (ours: the original's degrees per count were not settled), scaled by the same factor.
+

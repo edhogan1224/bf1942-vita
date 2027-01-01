@@ -1,0 +1,5 @@
+vitaGL bc2d8142a60e3c80beb2c04b837174c39505cfeb
+JoltPhysics e77f175595e64cb44218cc9d9d56fc365ad0e36a
+OpenBF1942-Plus 7e7dc7ff604fe8bae0418d6e0aa30fe0544e4c01 (con.* renamed con_script.*)
+math-neon 0faab814782c071ff4015527f1ca955ab1ccc470
+vitaGL local changes: source/gxm.c (shader compiler loaded on first use), source/vgl.c (vgl_reserve_data_pool rounds sizes up to 16 bytes: DXT3/5 uploads after an odd number of 8-byte pieces were never copied); built with NO_SPLASHSCREEN=1
