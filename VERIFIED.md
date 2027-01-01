@@ -1003,3 +1003,15 @@ The owner: "Ignore the artwork for now. Add the license texts. Use the issues pa
   to be kept and not posted.
 - Vita build exit 0; the package holds the nine texts and no test settings. NOT yet run on the Vita (in use by another
   project): the notice's new lines have not been seen on the screen.
+
+## 2027-01-01, 14:25 to 16:35: the release package seen starting on the Vita
+- **The package of out/release-1.0** (build of Jan 1 2027 14:13:05), started by the owner from its bubble with their own
+  files: after a planted failing log the menu opens with the notice, its five lines inside the box, the Issues address
+  whole (the owner's photo). Log: 18,821 files, menu ready at 7.4 s, 17 maps, 16.7 ms a picture, sound 0.131 ms a
+  block. The reports' README and the report's last lines carry the new wording. The planted reports were removed.
+- Before that my own launches over the bridge (14:28, 16:16) did not open it, and no picture could be taken: the
+  console showed a system screen over everything. No crash file came of it. Opened by hand it started at once; what
+  the screen was is not known.
+- **Anzio again on the players' layout** (test build, 30 s): played to the end, 65 of 856 frames late, worst 91 ms;
+  another program was using the console in that hour, so this is no measurement. Still no picture of it.
+- NOT done: a battle on this package; a play-through by a person.
