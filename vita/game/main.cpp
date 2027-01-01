@@ -71,14 +71,14 @@ static FILE* g_log;
 // next battle on) and aim down sights (at once).
 static bool g_use_hd = true, g_use_sights = true;
 static void port_load() {
-    if (FILE* f = std::fopen("ux0:data/bf1942/port.cfg", "r")) {
+    if (FILE* f = std::fopen(DATA_DIR "/port.cfg", "r")) {
         int hd = 1, ads = 1;
         if (std::fscanf(f, "hd %d ads %d", &hd, &ads) == 2) g_use_hd = hd != 0, g_use_sights = ads != 0;
         std::fclose(f);
     }
 }
 static void port_save() {
-    if (FILE* f = std::fopen("ux0:data/bf1942/port.cfg", "w")) std::fprintf(f, "hd %d ads %d\n", g_use_hd ? 1 : 0, g_use_sights ? 1 : 0), std::fclose(f);
+    if (FILE* f = std::fopen(DATA_DIR "/port.cfg", "w")) std::fprintf(f, "hd %d ads %d\n", g_use_hd ? 1 : 0, g_use_sights ? 1 : 0), std::fclose(f);
 }
 
 void plog(const char* fmt, ...) {
@@ -757,7 +757,7 @@ static int play() {
     Background planner;  // the bots' routes: up to seconds of work when a flag changes hands
     if (!planner.live()) plog("[CPU-bound] no thread for the bots' routes: the main thread plans them");
     game.background = [&](std::function<void()> job) { planner.add(std::move(job)); };
-    game.ship_cache = "ux0:data/bf1942/decks";  // a carrier's grid took 10 s and more of every loading (Midway: 37 s for four ships)
+    game.ship_cache = DATA_DIR "/decks";  // a carrier's grid took 10 s and more of every loading (Midway: 37 s for four ships)
     game.phys.jobs = physics_jobs();
     AudioOut::rate(options.sound_hz), sound_rate(options.sound_hz);
     plog("sound: %d Hz (Sound Quality %s), blocks of %d", AudioOut::hz, AudioOut::hz == 11025 ? "low" : AudioOut::hz == 22050 ? "medium" : "high", AudioOut::frames);
@@ -1389,7 +1389,7 @@ static int play() {
         }
         if (report_note > 0 && !paused) {
             report_note -= dt;
-            const std::string said = report_name.empty() ? "The bug report could not be saved" : "Bug report saved: ux0:data/bf1942/" + report_name + ".log and .jpg";
+            const std::string said = report_name.empty() ? "The bug report could not be saved" : "Bug report saved: " DATA_DIR "/" + report_name + ".log and .jpg";
             const float tw = text_width(font, said, 1);
             panel(480 - tw / 2 - 14, 64, tw + 28, 34, 0.7f), line(said, 73, white);
         }
@@ -1683,7 +1683,7 @@ static std::string keep_last_report() {
                 std::fprintf(f, "build:  %s %s   version " PORT_VERSION "   title: BFVG00001 (the build that kept this; the session's own is in its first line)\n", __DATE__, __TIME__);
                 if (crashed) std::fprintf(f, "reason: the app crashed; system dump timed to this session: ux0:data/%s\n", core.c_str());
                 else std::fprintf(f, "reason: the session logged the failure above (FAILED / ASSERT)\n");
-                std::fprintf(f, "share:  copy ux0:data/bf1942/reports%s and send it to %s (see README.txt there)\n",
+                std::fprintf(f, "share:  copy " DATA_DIR "/reports%s and send it to %s (see README.txt there)\n",
                              crashed ? " and the ux0:data crash file named above" : "", REPORT_TO[0] ? REPORT_TO : "the port's maintainer");
                 std::fclose(f);
             }
@@ -1695,8 +1695,8 @@ static std::string keep_last_report() {
 }
 
 int main() {
-    sceIoMkdir("ux0:data/bf1942", 0777);
-    sceIoMkdir("ux0:data/bf1942/decks", 0777);
+    sceIoMkdir(DATA_DIR, 0777);
+    sceIoMkdir(DATA_DIR "/decks", 0777);
     const std::string report = g_last_report = keep_last_report();
     // A session that asked a server in is kept as join.log: when the server says no the app starts again for the
     // menu, and the reason was written over with the log (seen 2026-12-29: "no key" could not be read back).
@@ -1717,6 +1717,9 @@ int main() {
     if (waker >= 0) sceKernelStartThread(waker, 0, nullptr);
     const int grow = sceAppMgrGrowMemory(16 << 20, 1);
     plog("version " PORT_VERSION ", build of %s %s", __DATE__, __TIME__);
+#ifdef BF_TEST_DATA
+    plog("TEST BUILD: the data folder is " DATA_DIR "; not a build to give out");
+#endif
     if (!report.empty()) plog("the last session ended badly: its log is kept as " DATA "%s", report.c_str());
     scePowerSetArmClockFrequency(444), scePowerSetBusClockFrequency(222), scePowerSetGpuClockFrequency(222), scePowerSetGpuXbarClockFrequency(166);
     plog("clocks: ARM %d, BUS %d, GPU %d, XBAR %d MHz (no overclock); DMR +16 MiB -> 0x%08X", scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency(),
@@ -1726,7 +1729,7 @@ int main() {
     vglInitExtended(0, 960, 544, 26 * 1024 * 1024, SCE_GXM_MULTISAMPLE_4X);
     eglSwapInterval(0, 0);
     set_loading_hook(busy);
-    set_shader_cache("ux0:data/bf1942/shaders");
+    set_shader_cache(DATA_DIR "/shaders");
     int restart = 0;
     try {
         restart = play();

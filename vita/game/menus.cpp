@@ -276,7 +276,7 @@ MenuResult run_menu(const Vfs& vfs, const std::map<std::string, std::string>& wo
     BigFront pages(big, front);
     big.page = [&](BigMenu&) { pages.build(quads); };
     if (!g_last_report.empty() && !tour) {  // said once, before anything else
-        pages.notice = {"THE LAST SESSION ENDED WITH AN ERROR", "A report was kept on the memory card:", "ux0:data/bf1942/" + g_last_report,
+        pages.notice = {"THE LAST SESSION ENDED WITH AN ERROR", "A report was kept on the memory card:", DATA_DIR "/" + g_last_report,
                         std::string("Please send the reports folder to ") + (REPORT_TO[0] ? REPORT_TO : "the port's maintainer") + ".", "(README.txt in that folder says how.)"};
         g_last_report.clear();
     }

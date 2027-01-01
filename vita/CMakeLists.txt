@@ -59,6 +59,11 @@ option(BF_JOIN_FILE "read ux0:data/bf1942/join.txt and join that server (test bu
 if(BF_JOIN_FILE)
   target_compile_definitions(bf_play PRIVATE BF_JOIN_FILE)
 endif()
+# Test builds only: another data folder than ux0:data/bf1942 (a fresh card tried without moving the owner's files).
+set(BF_TEST_DATA "" CACHE STRING "data folder of a test build, e.g. ux0:data/bf1942t")
+if(BF_TEST_DATA)
+  target_compile_definitions(bf_play PRIVATE BF_TEST_DATA="${BF_TEST_DATA}")
+endif()
 set_source_files_properties(game/jobs.cpp PROPERTIES COMPILE_OPTIONS -fno-rtti)
 target_compile_options(bf_play PRIVATE -O2 -Wall -Wextra)
 target_link_libraries(bf_play PRIVATE obf_render obf Jolt vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub SceLibKernel_stub

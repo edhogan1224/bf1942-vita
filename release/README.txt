@@ -38,12 +38,14 @@ Installing
 3. Copy those into this folder on the Vita (make the folders if they are not there):
        ux0:data/bf1942/Mods/bf1942/
    so that, for example, ux0:data/bf1942/Mods/bf1942/Archives/menu.rfa exists.
-   The Settings folder, movies and music are not needed.
+   Capital or small letters in the folder and file names do not matter. The Settings folder, movies and
+   music are not needed (Settings does no harm if it is copied too).
 4. Optional, the expansions: copy Mods\XPack1 (The Road to Rome) and Mods\XPack2 (Secret Weapons of WWII)
    the same way to ux0:data/bf1942/Mods/XPack1/ and ux0:data/bf1942/Mods/XPack2/. They appear under
    CUSTOM GAME in the menu.
 5. Start "Battlefield 1942" from its bubble. If the files are not found, the game says so and names the
-   folder. The first start of each map takes longer than later ones.
+   folder. The very first battle takes about a minute and a half to load, later ones about a minute: the
+   game prepares its graphics once and keeps them on the card.
 
 If you installed an earlier test build: delete its bubble first, then install this one. Your settings and
 campaign in ux0:data/bf1942 are kept.

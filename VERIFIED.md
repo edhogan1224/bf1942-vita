@@ -967,3 +967,27 @@ The owner: "Remove the join.txt join path for 1.0".
   before: engine heap 5.2 of 174 MiB, graphics pool 36 of 164, VMEM 19 of 96.
 - NOT done: a battle on this build (the change is before the menu); a test build made with the switch. The server
   tests' scripts in out/temp need a -JoinFile build from now on.
+
+## 2027-01-01, 05:00 to 14:10: the players' install steps tried on the Vita, from nothing
+The owner: "Yes" (to trying the install as a player would do it). Evidence: out/sessions/release-1.0/vita-player-*.
+- **How:** a test build whose data folder is ux0:data/bf1942t (BF_TEST_DATA, tools/build.ps1 -Step vita -DataDir;
+  its log says "TEST BUILD" and tools/make-release.sh refuses it), otherwise the same source as 1.0. The owner's
+  ux0:data/bf1942 was not touched. No overclock.
+- **No data folder at all:** the setup screen, 2.8 s after the start; the game made its own folders (decks, reports,
+  shaders) and did not stop. This is the real path, not the preview file.
+- **The files:** Mods/bf1942 and Mods/XPack1 whole, 130 files, 1,230 MiB, every name in the case it has in the
+  owner's copy (Archives/Bf1942/Levels, menu_001.rfa beside Menu.rfa), nothing renamed or left out. One small file
+  was refused once by the bridge ("denied by file policy") and went over on the next try; why is not known.
+- **With them in place:** 18,821 files found, as in the owner's own folder; menu ready at 5.0 s, 17 maps; CUSTOM GAME
+  lists "BF1942" and "BF1942: The Road To Rome", both 1.6.
+- **Omaha Beach**, 64 soldiers, 40 s, seen in a picture: the first battle on the card, 84 s to load, 39 s of it the
+  renderer compiling 43 shaders (kept on the card from then on). Played to the end. Its frame times do not count:
+  my test line asked for 60 a second, not the 30 lock.
+- **Anzio (The Road to Rome)**, 64 soldiers, 20 s at the 30 lock: 73 s to load, 45 shaders from the card, none
+  compiled; played to the end, 16 of 584 frames late, worst 192 ms in the first ten seconds, in the drawing
+  (cause not looked into; the run is too short to judge frame times by). Heap peak 110 of 174 MiB, graphics pool
+  113 of 164, VMEM 93 of 96. By its log only: the picture came too late and shows the home screen.
+- release/README.txt: load times and letter case added; its steps stood as written.
+- **NOT tried:** files copied from a real PC installation (these were unpacked from the owner's disc images by this
+  project's tools), a copy made by hand with VitaShell, Secret Weapons laid out this way, choosing the expansion
+  in the menu on this folder, a console without DMR and CapUnlocker.

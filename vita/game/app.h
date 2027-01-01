@@ -2,7 +2,13 @@
 #pragma once
 #include <string>
 
+// Where the game's files, settings, log and reports are. Test builds only may name another folder (BF_TEST_DATA,
+// tools/build.ps1 -DataDir), to try a fresh card without moving the owner's files.
+#ifdef BF_TEST_DATA
+#define DATA_DIR BF_TEST_DATA
+#else
 #define DATA_DIR "ux0:data/bf1942"
+#endif
 
 float now_ms();
 void plog(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
