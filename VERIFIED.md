@@ -1015,3 +1015,12 @@ The owner: "Ignore the artwork for now. Add the license texts. Use the issues pa
 - **Anzio again on the players' layout** (test build, 30 s): played to the end, 65 of 856 frames late, worst 91 ms;
   another program was using the console in that hour, so this is no measurement. Still no picture of it.
 - NOT done: a battle on this package; a play-through by a person.
+
+## 2027-01-01, 16:45: version 1.0 published
+The owner: "Keep the artwork and put the vpk on GitHub".
+- https://github.com/edhogan1224/bf1942-vita/releases/tag/v1.0, the tag at commit 2acf678, the source the package was
+  built from. Files: the package (the build of 14:13:05, as on the owner's Vita), README.txt, SHA256.txt,
+  SOURCE-OFFER.md, SOURCE-COMMIT.txt, LICENSE.txt. Downloaded again without an account: the same bytes.
+- Before it: the package and the uncompressed program searched for the owner's CD key, account, paths and addresses,
+  and for other people's servers: none. The bubble's pictures are made from the game's art, by the owner's decision.
+- Published BEFORE a play-through by a person; the release page says what was not tested.
