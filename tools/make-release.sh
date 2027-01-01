@@ -4,6 +4,9 @@
 # third-party sources. Copies only: it builds nothing and publishes nothing.
 set -eu
 P=$(cd "$(dirname "$0")/.." && pwd); V=${1:-1.0}; O=$P/out/release-$V
+# A test build (join.txt read) is never given out.
+if grep -aq "join\.txt" "$P/out/vita/bf_play"; then echo "REFUSED: out/vita/bf_play is a test build (it reads join.txt)"; exit 1; fi
+[ "$P/out/vita/bf_play.vpk" -nt "$P/out/vita/bf_play" ] || { echo "REFUSED: bf_play.vpk is older than the program beside it"; exit 1; }
 mkdir -p "$O"
 cp "$P/out/vita/bf_play.vpk" "$O/Battlefield1942-Vita-$V.vpk"
 cp "$P/release/README.txt" "$O/README.txt"

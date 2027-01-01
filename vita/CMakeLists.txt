@@ -54,6 +54,11 @@ vita_create_vpk(bf_engine.vpk BFVE00001 engine.self VERSION 01.00 NAME "BF1942 V
 # The game (bf_play, title BFVG00001): the whole engine with Vita controls and sound. No game data in the program;
 # the bubble's pictures alone are made from the owner's files (below).
 add_executable(bf_play game/main.cpp game/menus.cpp game/jobs.cpp)
+# Test builds only: the game joins the server named in ux0:data/bf1942/join.txt. Off in a release.
+option(BF_JOIN_FILE "read ux0:data/bf1942/join.txt and join that server (test builds)" OFF)
+if(BF_JOIN_FILE)
+  target_compile_definitions(bf_play PRIVATE BF_JOIN_FILE)
+endif()
 set_source_files_properties(game/jobs.cpp PROPERTIES COMPILE_OPTIONS -fno-rtti)
 target_compile_options(bf_play PRIVATE -O2 -Wall -Wextra)
 target_link_libraries(bf_play PRIVATE obf_render obf Jolt vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub SceLibKernel_stub

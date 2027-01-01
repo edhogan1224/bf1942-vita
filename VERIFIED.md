@@ -953,3 +953,17 @@ The owner, asked "private for now, or public?": "Public".
   SOURCE-COMMIT.txt in the release folder (tools/make-release.sh).
 - The package in out/release-1.0 is the build of Jan 1 2027 02:46; the source has since changed in comments and
   notes only. The package itself is NOT published anywhere.
+
+## 2027-01-01, 04:40 to 04:55: release 1.0 no longer reads join.txt
+The owner: "Remove the join.txt join path for 1.0".
+- The reading of ux0:data/bf1942/join.txt (and the writing of it for a rejoin) is compiled only into test builds
+  (BF_JOIN_FILE; tools/build.ps1 -Step vita -JoinFile), which say "TEST BUILD" in the first lines of their log. A
+  plain build has no way into a server's battle: Multiplay's JOIN is closed, and nothing else sets the address.
+  tools/make-release.sh refuses a program that holds the file's name.
+- Vita build exit 0 (no overclock in the run). The program holds neither "join.txt" nor "TEST BUILD".
+- **On the Vita** (vita-nojoin.jpg, vita-nojoin.log in out/sessions/release-1.0): with a join.txt on the card naming
+  an address where nothing is, the build of Jan 1 2027 04:31:31 went to the menu as always: no JOIN line in the
+  log, "menu ready" at 5.3 s, the file still on the card afterwards, untouched (then taken away). Menu memory as
+  before: engine heap 5.2 of 174 MiB, graphics pool 36 of 164, VMEM 19 of 96.
+- NOT done: a battle on this build (the change is before the menu); a test build made with the switch. The server
+  tests' scripts in out/temp need a -JoinFile build from now on.

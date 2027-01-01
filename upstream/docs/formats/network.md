@@ -573,7 +573,8 @@ Mac client's readers.
 - **Line:** `vita/game/net_vita.h` `NetLine` owns the socket and the `Session` and a thread on core 1 (the physics
   thread's, idle in a server's battle) that reads the socket and ticks the session every 4 ms, also while the level
   loads. Both threads touch the session only under `NetLine::Hold`.
-- **App:** `ux0:data/bf1942/join.txt` ("address port [team] [kit] [name]", read once and removed, like the
+- **App (test builds only since release 1.0: `BF_JOIN_FILE`, `tools/build.ps1 -JoinFile`; a release reads no such
+  file):** `ux0:data/bf1942/join.txt` ("address port [team] [kit] [name]", read once and removed, like the
   self-test's file) makes `vita/game/main.cpp` skip the menu, ask the server in, load the level and mode the server
   names with `GameOptions::net`, answer the load after the renderer is up, and run `NetGame` in the frame loop: as
   many actions as 30 a second need whatever the frame rate, neutral ones behind the pause menu. A closed line goes

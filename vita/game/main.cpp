@@ -467,8 +467,9 @@ static int play() {
         std::fclose(f), sceIoRemove(DATA "selftest");
         plog("SELF-TEST: %.0f s on %s, %d soldiers, %s", static_cast<double>(self.seconds), cfg.map.c_str(), cfg.soldiers, self.swap ? "locked to 30" : "uncapped");
     }
-    // A server to join. Until the multiplayer pages exist: ux0:data/bf1942/join.txt, "address port [team] [kit] [name]",
-    // read once and removed like the self-test's file. The battle is then the server's (GameOptions::net).
+    // A server to join: the battle is then the server's (GameOptions::net). Nothing in a release sets this: the
+    // Multiplay pages' JOIN is closed in 1.0. Test builds only (BF_JOIN_FILE, tools/build.ps1 -JoinFile) read
+    // ux0:data/bf1942/join.txt, "address port [team] [kit] [name]", once and remove it like the self-test's file.
     struct {
         bool on = false;
         net::Address to;
@@ -476,6 +477,8 @@ static int play() {
         int port = 14567;
         bool robot = false;  // a sixth word "robot" (tests): nobody at the buttons; see where the pad is read
     } join;
+#ifdef BF_JOIN_FILE
+    plog("TEST BUILD: join.txt is read (BF_JOIN_FILE); not a build to give out");
     if (FILE* f = std::fopen(DATA "join.txt", "r")) {
         const int n = std::fscanf(f, "%63s %d %d %d %31s %15s", join.ip, &join.port, &cfg.team, &cfg.kit, join.name, join.extra);
         join.robot = n >= 6 && !std::strcmp(join.extra, "robot");
@@ -487,6 +490,9 @@ static int play() {
     auto join_again = [&join, &cfg] {  // the next start of the app joins the same server
         if (FILE* f = std::fopen(DATA "join.txt", "w")) std::fprintf(f, "%s %d %d %d %s %s\n", join.ip, join.port, cfg.team, cfg.kit, join.name, join.extra), std::fclose(f);
     };
+#else
+    auto join_again = [] {};  // no way into a server's battle in this build, so none back into it
+#endif
     std::unique_ptr<NetLine> wire;  // before the game: it goes last
     std::string net_mode;
     uint32_t net_crc = 0;
